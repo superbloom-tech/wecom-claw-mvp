@@ -1,0 +1,1882 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>企业微信 × OpenClaw（小龙虾）单实例多租户 MVP 方案展示</title>
+  <style>
+    :root {
+      --bg: #f8fafc;
+      --surface: #ffffff;
+      --surface-muted: #f1f5f9;
+      --ink: #0f172a;
+      --ink-2: #334155;
+      --ink-3: #64748b;
+      --border: #e2e8f0;
+      --border-strong: #cbd5e1;
+      --wecom: #2563eb;
+      --wecom-soft: #eff6ff;
+      --wecom-dark: #1d4ed8;
+      --claw: #ea580c;
+      --claw-soft: #fff7ed;
+      --emerald: #059669;
+      --emerald-soft: #ecfdf5;
+      --amber: #d97706;
+      --amber-soft: #fffbeb;
+      --red: #dc2626;
+      --red-soft: #fef2f2;
+      --shadow-sm: 0 1px 2px rgba(15, 23, 42, 0.05);
+      --shadow-md: 0 8px 24px rgba(15, 23, 42, 0.06);
+      --shadow-lg: 0 18px 40px rgba(15, 23, 42, 0.09);
+      --radius: 14px;
+      --radius-sm: 10px;
+      --font-sans: "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+      --font-mono: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, "Liberation Mono", monospace;
+    }
+
+    * { box-sizing: border-box; }
+    html { scroll-behavior: smooth; }
+    body {
+      margin: 0;
+      font-family: var(--font-sans);
+      background: var(--bg);
+      color: var(--ink);
+      line-height: 1.6;
+      -webkit-font-smoothing: antialiased;
+    }
+
+    a { color: var(--wecom); text-decoration: none; }
+    a:hover { text-decoration: underline; }
+
+    .container {
+      max-width: 1200px;
+      margin: 0 auto;
+      padding: 0 20px;
+    }
+
+    /* Top Nav */
+    .topnav {
+      position: sticky;
+      top: 0;
+      z-index: 100;
+      background: rgba(255, 255, 255, 0.9);
+      backdrop-filter: blur(12px);
+      border-bottom: 1px solid var(--border);
+    }
+    .topnav-inner {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      height: 64px;
+      gap: 16px;
+    }
+    .brand {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      font-weight: 700;
+      font-size: 16px;
+      color: var(--ink);
+      white-space: nowrap;
+    }
+    .brand-badge {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      width: 34px;
+      height: 34px;
+      border-radius: 10px;
+      background: linear-gradient(135deg, var(--wecom), var(--claw));
+      color: #fff;
+      font-size: 18px;
+      box-shadow: var(--shadow-sm);
+    }
+    .nav-links {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      overflow-x: auto;
+      scrollbar-width: none;
+    }
+    .nav-links::-webkit-scrollbar { display: none; }
+    .nav-links a {
+      color: var(--ink-2);
+      font-size: 14px;
+      font-weight: 500;
+      padding: 7px 12px;
+      border-radius: 8px;
+      white-space: nowrap;
+      transition: background 0.15s, color 0.15s;
+    }
+    .nav-links a:hover {
+      background: var(--surface-muted);
+      color: var(--ink);
+      text-decoration: none;
+    }
+    .nav-pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      padding: 7px 14px;
+      border-radius: 999px;
+      background: var(--wecom);
+      color: #fff !important;
+      font-size: 13px;
+      font-weight: 600;
+      white-space: nowrap;
+    }
+    .nav-pill:hover {
+      background: var(--wecom-dark) !important;
+      text-decoration: none;
+    }
+
+    /* Section base */
+    section { padding: 64px 0; }
+    .section-head {
+      max-width: 780px;
+      margin-bottom: 32px;
+    }
+    .eyebrow {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      padding: 4px 11px;
+      border-radius: 999px;
+      font-size: 12px;
+      font-weight: 600;
+      letter-spacing: 0.02em;
+      background: var(--wecom-soft);
+      color: var(--wecom);
+      margin-bottom: 12px;
+    }
+    .eyebrow.claw { background: var(--claw-soft); color: var(--claw); }
+    .eyebrow.emerald { background: var(--emerald-soft); color: var(--emerald); }
+    h1, h2, h3, h4 { margin: 0; line-height: 1.25; }
+    .section-title {
+      font-size: clamp(24px, 3vw, 32px);
+      font-weight: 800;
+      letter-spacing: -0.02em;
+      margin-bottom: 10px;
+    }
+    .section-desc {
+      color: var(--ink-2);
+      font-size: 16px;
+      margin: 0;
+    }
+
+    /* Hero */
+    .hero {
+      background:
+        radial-gradient(circle at 12% 10%, rgba(37, 99, 235, 0.08), transparent 42%),
+        radial-gradient(circle at 88% 18%, rgba(234, 88, 12, 0.08), transparent 42%),
+        #ffffff;
+      border-bottom: 1px solid var(--border);
+      padding: 64px 0 56px;
+    }
+    .hero-grid {
+      display: grid;
+      grid-template-columns: 1.15fr 0.85fr;
+      gap: 32px;
+      align-items: center;
+    }
+    .hero h1 {
+      font-size: clamp(28px, 3.8vw, 44px);
+      font-weight: 800;
+      letter-spacing: -0.025em;
+      margin-bottom: 16px;
+    }
+    .hero h1 .hl-blue { color: var(--wecom); }
+    .hero h1 .hl-claw { color: var(--claw); }
+    .hero-sub {
+      font-size: 17px;
+      color: var(--ink-2);
+      margin: 0 0 24px;
+    }
+    .hero-tags {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+      margin-bottom: 26px;
+    }
+    .tag {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      padding: 5px 12px;
+      border-radius: 999px;
+      border: 1px solid var(--border);
+      background: var(--surface);
+      font-size: 13px;
+      color: var(--ink-2);
+      font-weight: 500;
+    }
+    .hero-actions {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 12px;
+    }
+    .btn {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 8px;
+      padding: 12px 20px;
+      border-radius: 10px;
+      font-size: 15px;
+      font-weight: 600;
+      cursor: pointer;
+      border: 1px solid transparent;
+      transition: transform 0.12s, box-shadow 0.15s, background 0.15s;
+      font-family: inherit;
+    }
+    .btn:active { transform: translateY(1px); }
+    .btn-primary {
+      background: var(--wecom);
+      color: #fff;
+      box-shadow: 0 6px 18px rgba(37, 99, 235, 0.25);
+    }
+    .btn-primary:hover { background: var(--wecom-dark); text-decoration: none; }
+    .btn-secondary {
+      background: var(--surface);
+      color: var(--ink);
+      border-color: var(--border-strong);
+    }
+    .btn-secondary:hover { background: var(--surface-muted); text-decoration: none; }
+    .btn-sm {
+      padding: 7px 13px;
+      font-size: 13px;
+      border-radius: 8px;
+    }
+    .btn-emerald {
+      background: var(--emerald);
+      color: #fff;
+    }
+    .btn-emerald:hover { background: #047857; }
+    .btn-claw {
+      background: var(--claw);
+      color: #fff;
+    }
+    .btn-claw:hover { background: #c2410c; }
+
+    .kpi-grid {
+      display: grid;
+      grid-template-columns: repeat(2, 1fr);
+      gap: 14px;
+    }
+    .kpi-card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      padding: 20px;
+      box-shadow: var(--shadow-sm);
+    }
+    .kpi-val {
+      font-size: 26px;
+      font-weight: 800;
+      letter-spacing: -0.02em;
+      margin-bottom: 4px;
+    }
+    .kpi-val.blue { color: var(--wecom); }
+    .kpi-val.claw { color: var(--claw); }
+    .kpi-val.emerald { color: var(--emerald); }
+    .kpi-label { font-size: 13px; font-weight: 700; color: var(--ink); margin-bottom: 4px; }
+    .kpi-note { font-size: 12px; color: var(--ink-3); }
+
+    /* Card surface */
+    .card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      box-shadow: var(--shadow-sm);
+    }
+
+    /* Simulator Section */
+    .sim-shell {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 18px;
+      box-shadow: var(--shadow-lg);
+      overflow: hidden;
+    }
+    .sim-topbar {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      padding: 14px 20px;
+      background: #f8fafc;
+      border-bottom: 1px solid var(--border);
+    }
+    .user-switcher {
+      display: flex;
+      align-items: center;
+      flex-wrap: wrap;
+      gap: 8px;
+    }
+    .switcher-label {
+      font-size: 13px;
+      font-weight: 600;
+      color: var(--ink-3);
+      margin-right: 4px;
+    }
+    .pill-btn {
+      border: 1px solid var(--border-strong);
+      background: #fff;
+      color: var(--ink-2);
+      padding: 6px 12px;
+      border-radius: 999px;
+      font-size: 13px;
+      font-weight: 600;
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      font-family: inherit;
+      transition: all 0.15s;
+    }
+    .pill-btn.active {
+      background: var(--wecom);
+      border-color: var(--wecom);
+      color: #fff;
+      box-shadow: 0 3px 10px rgba(37, 99, 235, 0.22);
+    }
+    .pill-btn.claw-active.active {
+      background: var(--claw);
+      border-color: var(--claw);
+      box-shadow: 0 3px 10px rgba(234, 88, 12, 0.22);
+    }
+    .scenario-tabs {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+      padding: 12px 20px;
+      background: #ffffff;
+      border-bottom: 1px solid var(--border);
+    }
+    .tab-btn {
+      border: 1px solid var(--border);
+      background: var(--surface-muted);
+      color: var(--ink-2);
+      padding: 8px 14px;
+      border-radius: 10px;
+      font-size: 13px;
+      font-weight: 600;
+      cursor: pointer;
+      font-family: inherit;
+      transition: all 0.15s;
+    }
+    .tab-btn.active {
+      background: var(--ink);
+      color: #fff;
+      border-color: var(--ink);
+    }
+
+    .sim-body {
+      display: grid;
+      grid-template-columns: 1.12fr 0.88fr;
+      min-height: 540px;
+    }
+
+    /* Left: WeCom Chat Window */
+    .wecom-pane {
+      display: flex;
+      flex-direction: column;
+      background: #f3f5f8;
+      border-right: 1px solid var(--border);
+    }
+    .wecom-header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 12px 18px;
+      background: #ffffff;
+      border-bottom: 1px solid var(--border);
+    }
+    .wecom-bot-info {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+    }
+    .wecom-avatar {
+      width: 36px;
+      height: 36px;
+      border-radius: 9px;
+      background: linear-gradient(135deg, #2563eb, #ea580c);
+      color: #fff;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 18px;
+      flex-shrink: 0;
+    }
+    .wecom-title { font-size: 14px; font-weight: 700; }
+    .wecom-subtitle { font-size: 12px; color: var(--emerald); font-weight: 500; }
+
+    .chat-stream {
+      flex: 1;
+      padding: 18px;
+      overflow-y: auto;
+      display: flex;
+      flex-direction: column;
+      gap: 14px;
+      max-height: 450px;
+    }
+    .msg-row {
+      display: flex;
+      gap: 10px;
+      align-items: flex-start;
+      animation: fadeIn 0.2s ease-out;
+    }
+    .msg-row.user { flex-direction: row-reverse; }
+    @keyframes fadeIn {
+      from { opacity: 0; transform: translateY(4px); }
+      to { opacity: 1; transform: translateY(0); }
+    }
+    .msg-avatar {
+      width: 32px;
+      height: 32px;
+      border-radius: 8px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 13px;
+      font-weight: 700;
+      flex-shrink: 0;
+    }
+    .msg-avatar.bot { background: #1e293b; color: #fff; }
+    .msg-avatar.user { background: var(--wecom); color: #fff; }
+    .msg-avatar.sales { background: var(--claw); color: #fff; }
+
+    .msg-bubble {
+      max-width: 84%;
+      padding: 11px 14px;
+      border-radius: 12px;
+      font-size: 13.5px;
+      line-height: 1.55;
+      box-shadow: var(--shadow-sm);
+    }
+    .msg-row.bot .msg-bubble {
+      background: #ffffff;
+      color: var(--ink);
+      border: 1px solid var(--border);
+      border-top-left-radius: 4px;
+    }
+    .msg-row.user .msg-bubble {
+      background: #dbeafe;
+      color: #0f172a;
+      border: 1px solid #bfdbfe;
+      border-top-right-radius: 4px;
+    }
+
+    /* WeCom Template Card inside chat */
+    .template-card {
+      background: #ffffff;
+      border: 1px solid var(--border);
+      border-left: 4px solid var(--wecom);
+      border-radius: 12px;
+      padding: 14px;
+      width: 100%;
+      max-width: 430px;
+      box-shadow: var(--shadow-sm);
+    }
+    .template-card.claw-card { border-left-color: var(--claw); }
+    .template-card.done-card { border-left-color: var(--emerald); }
+    .tc-source {
+      font-size: 11.5px;
+      font-weight: 700;
+      color: var(--ink-3);
+      margin-bottom: 6px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+    }
+    .tc-title {
+      font-size: 15px;
+      font-weight: 700;
+      color: var(--ink);
+      margin-bottom: 4px;
+    }
+    .tc-desc {
+      font-size: 12.5px;
+      color: var(--ink-2);
+      margin-bottom: 10px;
+    }
+    .tc-kv {
+      background: var(--bg);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 8px 10px;
+      margin-bottom: 10px;
+      font-size: 12.5px;
+    }
+    .tc-kv-row {
+      display: flex;
+      justify-content: space-between;
+      gap: 10px;
+      padding: 3px 0;
+    }
+    .tc-kv-row span:first-child { color: var(--ink-3); flex-shrink: 0; }
+    .tc-kv-row span:last-child { font-weight: 600; text-align: right; }
+    .tc-highlight {
+      color: var(--amber);
+      background: var(--amber-soft);
+      padding: 6px 9px;
+      border-radius: 7px;
+      font-size: 12px;
+      margin-bottom: 10px;
+      border: 1px solid #fde68a;
+    }
+    .tc-actions {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+    }
+    .tc-btn {
+      padding: 6px 12px;
+      border-radius: 7px;
+      font-size: 12.5px;
+      font-weight: 600;
+      cursor: pointer;
+      border: 1px solid var(--border-strong);
+      background: #fff;
+      color: var(--ink);
+      font-family: inherit;
+      transition: all 0.15s;
+    }
+    .tc-btn.primary {
+      background: var(--wecom);
+      border-color: var(--wecom);
+      color: #fff;
+    }
+    .tc-btn.primary:hover { background: var(--wecom-dark); }
+    .tc-btn.claw {
+      background: var(--claw);
+      border-color: var(--claw);
+      color: #fff;
+    }
+    .tc-btn.claw:hover { background: #c2410c; }
+    .tc-btn.danger { color: var(--red); border-color: #fecaca; background: #fef2f2; }
+    .tc-btn:disabled { opacity: 0.55; cursor: not-allowed; }
+    .tc-status-badge {
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+      padding: 4px 10px;
+      border-radius: 999px;
+      font-size: 12px;
+      font-weight: 700;
+      background: var(--emerald-soft);
+      color: var(--emerald);
+    }
+
+    .chat-footer {
+      padding: 12px 16px;
+      background: #ffffff;
+      border-top: 1px solid var(--border);
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+    }
+
+    /* Right: Live Backend Inspector */
+    .inspector-pane {
+      background: #0f172a;
+      color: #e2e8f0;
+      padding: 18px;
+      display: flex;
+      flex-direction: column;
+      gap: 14px;
+      font-size: 13px;
+    }
+    .inspector-head {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      border-bottom: 1px solid #1e293b;
+      padding-bottom: 10px;
+    }
+    .inspector-head h4 {
+      font-size: 13.5px;
+      font-weight: 700;
+      color: #f8fafc;
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+    .live-dot {
+      width: 8px;
+      height: 8px;
+      border-radius: 50%;
+      background: #10b981;
+      box-shadow: 0 0 0 4px rgba(16, 185, 129, 0.2);
+    }
+    .insp-box {
+      background: #1e293b;
+      border: 1px solid #334155;
+      border-radius: 10px;
+      padding: 12px;
+    }
+    .insp-label {
+      font-size: 11px;
+      text-transform: uppercase;
+      letter-spacing: 0.06em;
+      color: #94a3b8;
+      margin-bottom: 6px;
+      font-weight: 700;
+    }
+    .mono { font-family: var(--font-mono); }
+    .insp-path {
+      color: #38bdf8;
+      font-family: var(--font-mono);
+      font-size: 12.5px;
+      word-break: break-all;
+    }
+    .file-tree {
+      font-family: var(--font-mono);
+      font-size: 12px;
+      line-height: 1.7;
+      color: #cbd5e1;
+      margin: 0;
+      white-space: pre-wrap;
+    }
+    .trace-log {
+      font-family: var(--font-mono);
+      font-size: 11.5px;
+      line-height: 1.6;
+      max-height: 185px;
+      overflow-y: auto;
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+    }
+    .trace-item {
+      padding: 5px 8px;
+      border-radius: 6px;
+      background: rgba(15, 23, 42, 0.6);
+      border-left: 3px solid #38bdf8;
+    }
+    .trace-item.mcp { border-left-color: #fb923c; }
+    .trace-item.ok { border-left-color: #34d399; }
+
+    /* Architecture Diagram */
+    .arch-wrap {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 16px;
+      padding: 24px;
+      box-shadow: var(--shadow-md);
+      margin-bottom: 24px;
+    }
+    .arch-layer {
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 16px 18px;
+      background: var(--bg);
+    }
+    .arch-layer.highlight-blue { background: var(--wecom-soft); border-color: #bfdbfe; }
+    .arch-layer.highlight-claw { background: var(--claw-soft); border-color: #fed7aa; }
+    .arch-layer.highlight-green { background: var(--emerald-soft); border-color: #a7f3d0; }
+    .arch-layer-head {
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: space-between;
+      align-items: center;
+      gap: 8px;
+      margin-bottom: 10px;
+    }
+    .arch-layer-title { font-weight: 700; font-size: 15px; }
+    .arch-badge {
+      font-size: 11.5px;
+      font-family: var(--font-mono);
+      padding: 2px 8px;
+      border-radius: 6px;
+      background: rgba(15, 23, 42, 0.06);
+      color: var(--ink-2);
+    }
+    .arch-arrow {
+      text-align: center;
+      color: var(--ink-3);
+      font-size: 13px;
+      font-weight: 600;
+      padding: 6px 0;
+    }
+    .ws-grid {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 12px;
+    }
+    .ws-box {
+      background: #fff;
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 12px;
+      font-size: 12.5px;
+    }
+    .ws-box code {
+      display: block;
+      font-family: var(--font-mono);
+      font-size: 12px;
+      color: var(--wecom);
+      font-weight: 700;
+      margin-bottom: 4px;
+    }
+
+    /* 4 Security Cards */
+    .grid-4 {
+      display: grid;
+      grid-template-columns: repeat(4, 1fr);
+      gap: 16px;
+    }
+    .grid-2 {
+      display: grid;
+      grid-template-columns: repeat(2, 1fr);
+      gap: 20px;
+    }
+    .grid-3 {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 16px;
+    }
+    .feature-card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      padding: 20px;
+      box-shadow: var(--shadow-sm);
+    }
+    .feature-icon {
+      width: 38px;
+      height: 38px;
+      border-radius: 10px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 18px;
+      margin-bottom: 12px;
+      background: var(--wecom-soft);
+      color: var(--wecom);
+    }
+    .feature-icon.claw { background: var(--claw-soft); color: var(--claw); }
+    .feature-icon.emerald { background: var(--emerald-soft); color: var(--emerald); }
+    .feature-icon.red { background: var(--red-soft); color: var(--red); }
+    .feature-card h3 { font-size: 16px; font-weight: 700; margin-bottom: 8px; }
+    .feature-card p { font-size: 13.5px; color: var(--ink-2); margin: 0; }
+
+    /* Table */
+    .table-wrap {
+      overflow-x: auto;
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      box-shadow: var(--shadow-sm);
+      margin-top: 24px;
+    }
+    table {
+      width: 100%;
+      border-collapse: collapse;
+      font-size: 13.5px;
+      min-width: 680px;
+    }
+    th, td {
+      padding: 13px 16px;
+      text-align: left;
+      border-bottom: 1px solid var(--border);
+      vertical-align: top;
+    }
+    th {
+      background: #f8fafc;
+      font-weight: 700;
+      color: var(--ink);
+    }
+    tr:last-child td { border-bottom: none; }
+    .col-best {
+      background: rgba(37, 99, 235, 0.04);
+      font-weight: 500;
+    }
+
+    /* Flywheel & Code preview */
+    .step-flow {
+      display: grid;
+      grid-template-columns: repeat(4, 1fr);
+      gap: 14px;
+      margin-bottom: 24px;
+    }
+    .step-card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      padding: 18px;
+      position: relative;
+    }
+    .step-num {
+      display: inline-flex;
+      width: 26px;
+      height: 26px;
+      border-radius: 999px;
+      background: var(--claw);
+      color: #fff;
+      font-size: 13px;
+      font-weight: 800;
+      align-items: center;
+      justify-content: center;
+      margin-bottom: 10px;
+    }
+    .code-panel {
+      background: #0f172a;
+      color: #e2e8f0;
+      border-radius: var(--radius);
+      overflow: hidden;
+      border: 1px solid #1e293b;
+    }
+    .code-header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 10px 16px;
+      background: #1e293b;
+      font-family: var(--font-mono);
+      font-size: 12.5px;
+      color: #cbd5e1;
+    }
+    .code-panel pre {
+      margin: 0;
+      padding: 16px;
+      overflow-x: auto;
+      font-family: var(--font-mono);
+      font-size: 12.5px;
+      line-height: 1.6;
+    }
+    .copy-btn {
+      background: #334155;
+      color: #f8fafc;
+      border: none;
+      border-radius: 6px;
+      padding: 5px 10px;
+      font-size: 12px;
+      cursor: pointer;
+      font-family: inherit;
+    }
+    .copy-btn:hover { background: #475569; }
+
+    /* ROI Calculator */
+    .roi-wrap {
+      display: grid;
+      grid-template-columns: 0.95fr 1.05fr;
+      gap: 24px;
+      align-items: stretch;
+    }
+    .slider-group { margin-bottom: 20px; }
+    .slider-group:last-child { margin-bottom: 0; }
+    .slider-top {
+      display: flex;
+      justify-content: space-between;
+      font-size: 14px;
+      font-weight: 600;
+      margin-bottom: 8px;
+    }
+    .slider-val { color: var(--wecom); font-weight: 800; }
+    input[type="range"] {
+      width: 100%;
+      accent-color: var(--wecom);
+      cursor: pointer;
+    }
+    .roi-metrics {
+      display: grid;
+      grid-template-columns: repeat(2, 1fr);
+      gap: 14px;
+    }
+    .roi-box {
+      background: var(--bg);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 16px;
+    }
+    .roi-box.accent {
+      background: var(--emerald-soft);
+      border-color: #a7f3d0;
+    }
+    .roi-num {
+      font-size: 24px;
+      font-weight: 800;
+      margin: 4px 0;
+    }
+    .roi-box.accent .roi-num { color: var(--emerald); }
+
+    /* Roadmap */
+    .roadmap-grid {
+      display: grid;
+      grid-template-columns: repeat(4, 1fr);
+      gap: 16px;
+      margin-bottom: 28px;
+    }
+    .road-card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-top: 4px solid var(--wecom);
+      border-radius: var(--radius);
+      padding: 18px;
+    }
+    .road-card:nth-child(2) { border-top-color: var(--claw); }
+    .road-card:nth-child(3) { border-top-color: var(--amber); }
+    .road-card:nth-child(4) { border-top-color: var(--emerald); }
+    .road-day {
+      font-size: 12px;
+      font-weight: 800;
+      color: var(--ink-3);
+      margin-bottom: 4px;
+    }
+    .road-card h3 { font-size: 16px; margin-bottom: 8px; }
+    .road-card ul {
+      margin: 0;
+      padding-left: 18px;
+      font-size: 13px;
+      color: var(--ink-2);
+    }
+    .road-card li { margin-bottom: 5px; }
+
+    .repo-grid {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 14px;
+      margin-top: 24px;
+    }
+    .repo-card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 16px;
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+      gap: 8px;
+    }
+    .repo-name {
+      font-family: var(--font-mono);
+      font-size: 13.5px;
+      font-weight: 700;
+      color: var(--wecom);
+    }
+    .repo-desc { font-size: 13px; color: var(--ink-2); margin: 0; }
+    .repo-tag {
+      display: inline-block;
+      font-size: 11px;
+      font-weight: 700;
+      padding: 2px 8px;
+      border-radius: 999px;
+      background: var(--surface-muted);
+      color: var(--ink-2);
+      width: fit-content;
+    }
+
+    footer {
+      border-top: 1px solid var(--border);
+      background: #ffffff;
+      padding: 28px 0;
+      color: var(--ink-3);
+      font-size: 13px;
+      text-align: center;
+    }
+
+    @media (max-width: 960px) {
+      .hero-grid, .sim-body, .roi-wrap, .grid-2 { grid-template-columns: 1fr; }
+      .grid-4, .step-flow, .roadmap-grid { grid-template-columns: repeat(2, 1fr); }
+      .ws-grid, .grid-3, .repo-grid { grid-template-columns: 1fr; }
+      .wecom-pane { border-right: none; border-bottom: 1px solid var(--border); }
+    }
+    @media (max-width: 600px) {
+      .grid-4, .step-flow, .roadmap-grid, .kpi-grid, .roi-metrics { grid-template-columns: 1fr; }
+      section { padding: 44px 0; }
+      .nav-pill { display: none; }
+    }
+  </style>
+</head>
+<body>
+
+<!-- Top Navigation -->
+<header class="topnav">
+  <div class="container topnav-inner">
+    <div class="brand">
+      <span class="brand-badge">🦞</span>
+      <span>企微 × OpenClaw 多租户 MVP</span>
+    </div>
+    <nav class="nav-links">
+      <a href="#highlights">核心亮点</a>
+      <a href="#simulator">交互演示</a>
+      <a href="#architecture">单机隔离架构</a>
+      <a href="#skills">员工共建Skill</a>
+      <a href="#roi">ROI测算</a>
+      <a href="#roadmap">2周MVP路线</a>
+    </nav>
+    <a class="nav-pill" href="#simulator">立即体验 Demo ↓</a>
+  </div>
+</header>
+
+<!-- Hero -->
+<section class="hero" id="highlights">
+  <div class="container hero-grid">
+    <div>
+      <div class="eyebrow">🚀 2026 企业级 AI 数字员工 MVP 方案</div>
+      <h1>
+        只部署 <span class="hl-claw">1 只中心“小龙虾”</span>，<br />
+        为全员配齐 <span class="hl-blue">7×24h 专属数字助理</span>
+      </h1>
+      <p class="hero-sub">
+        基于<strong>企业微信智能机器人长连接</strong> + <strong>OpenClaw 单实例多 Workspace 隔离</strong> + <strong>标准 MCP 网关</strong>，无需每人一台服务器，实现主动推送、卡点催办、直接办结与全员 Skill 共创沉淀。
+      </p>
+      <div class="hero-tags">
+        <span class="tag">🔌 免公网 IP · 企微 WebSocket 长连接</span>
+        <span class="tag">🔒 UserID 物理分目录 · 绝不串上下文</span>
+        <span class="tag">🧩 员工自然语言共建 Skill</span>
+        <span class="tag">⚡ 1 台 8核16G 服务器即可起步</span>
+      </div>
+      <div class="hero-actions">
+        <a class="btn btn-primary" href="#simulator">▶ 现场交互演示（企微视角）</a>
+        <a class="btn btn-secondary" href="#roadmap">查看 2 周落地路线图</a>
+      </div>
+    </div>
+
+    <div class="kpi-grid">
+      <div class="kpi-card">
+        <div class="kpi-val claw">95%+</div>
+        <div class="kpi-label">算力与服务器降本</div>
+        <div class="kpi-note">单实例托管全员，不活跃会话按 TTL 自动释放内存，推理走按量 API</div>
+      </div>
+      <div class="kpi-card">
+        <div class="kpi-val blue">0 串号</div>
+        <div class="kpi-label">四重硬隔离防越权</div>
+        <div class="kpi-note">会话/记忆分目录 + 禁普通员工裸 Shell + 业务系统走本人 SSO Token</div>
+      </div>
+      <div class="kpi-card">
+        <div class="kpi-val emerald">3.5天 → 0.8天</div>
+        <div class="kpi-label">流程卡点主动破冰</div>
+        <div class="kpi-note">AI 预审生成决策摘要，企微卡片点一下直接回写 OA/ERP 办结</div>
+      </div>
+      <div class="kpi-card">
+        <div class="kpi-val claw">全员共创</div>
+        <div class="kpi-label">经验沉淀为企业 Skill 资产</div>
+        <div class="kpi-note">一线员工教机器人学新流程 → 自动安检 → 上架公司 SkillHub 复用</div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- Interactive Simulator -->
+<section id="simulator">
+  <div class="container">
+    <div class="section-head">
+      <div class="eyebrow">🎮 可交互演示 · 30秒看懂核心价值</div>
+      <h2 class="section-title">真实模拟：同一只“中心虾”，如何隔离服务全公司并办结业务？</h2>
+      <p class="section-desc">
+        点击下方<strong>切换员工身份</strong>或<strong>切换 3 个典型业务场景</strong>，直接点击企微卡片里的操作按钮，右侧实时同步展示后台隔离工作区与 MCP 协议执行轨迹。
+      </p>
+    </div>
+
+    <div class="sim-shell">
+      <div class="sim-topbar">
+        <div class="user-switcher">
+          <span class="switcher-label">当前企微登录人：</span>
+          <button class="pill-btn active" id="btn-user-li" onclick="switchUser('li_director')">
+            👔 李总（部门负责人 · li_director）
+          </button>
+          <button class="pill-btn claw-active" id="btn-user-zhang" onclick="switchUser('zhang_sales')">
+            💼 张三（销售经理 · zhang_sales）
+          </button>
+        </div>
+        <button class="btn btn-secondary btn-sm" onclick="resetCurrentScenario()">↻ 重置当前演示</button>
+      </div>
+
+      <div class="scenario-tabs">
+        <button class="tab-btn active" id="tab-0" onclick="selectScenario(0)">① 流程卡点主动催办 &amp; 卡片一键办结</button>
+        <button class="tab-btn" id="tab-1" onclick="selectScenario(1)">② 对话窗直接办结报销（本人权限代办）</button>
+        <button class="tab-btn" id="tab-2" onclick="selectScenario(2)">③ 员工教 Bot 写 Skill 并上传公司广场</button>
+      </div>
+
+      <div class="sim-body">
+        <!-- Left: WeCom Client -->
+        <div class="wecom-pane">
+          <div class="wecom-header">
+            <div class="wecom-bot-info">
+              <div class="wecom-avatar">🦞</div>
+              <div>
+                <div class="wecom-title" id="wecom-header-title">专属数字助理 · 小龙虾</div>
+                <div class="wecom-subtitle" id="wecom-header-sub">● 长连接在线 · 当前隔离会话: wecom:li_director</div>
+              </div>
+            </div>
+            <span class="tag" style="font-size:11.5px; padding:3px 9px;">API 长连接模式</span>
+          </div>
+
+          <div class="chat-stream" id="chat-stream"></div>
+
+          <div class="chat-footer" id="chat-footer"></div>
+        </div>
+
+        <!-- Right: Backend Inspector -->
+        <div class="inspector-pane">
+          <div class="inspector-head">
+            <h4><span class="live-dot"></span> 中心 OpenClaw 后台隔离透视</h4>
+            <span class="mono" style="font-size:11.5px; color:#94a3b8;" id="insp-scope">dmScope: per-channel-peer</span>
+          </div>
+
+          <div class="insp-box">
+            <div class="insp-label">当前命中路由与物理隔离工作区</div>
+            <div class="insp-path" id="insp-ws-path">~/.openclaw/workspace-li_director/</div>
+            <div style="margin-top:8px; font-size:12px; color:#cbd5e1;" id="insp-identity-note">
+              身份映射：UserID = li_director ｜ 角色：部门负责人 ｜ 业务令牌：SSO_TOKEN_LI（仅限本人审批范围）
+            </div>
+          </div>
+
+          <div class="insp-box">
+            <div class="insp-label">隔离工作区文件与记忆快照（与隔壁员工完全隔离）</div>
+            <pre class="file-tree" id="insp-files"></pre>
+          </div>
+
+          <div class="insp-box" style="flex:1;">
+            <div class="insp-label">实时协议与 MCP 执行轨迹</div>
+            <div class="trace-log" id="insp-trace"></div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- Architecture -->
+<section id="architecture" style="background:#ffffff; border-top:1px solid var(--border); border-bottom:1px solid var(--border);">
+  <div class="container">
+    <div class="section-head">
+      <div class="eyebrow emerald">🏛️ 核心技术架构 · 单实例四重隔离</div>
+      <h2 class="section-title">算力只部署 1 份，身份、记忆、文件、系统权限按人完全隔离</h2>
+      <p class="section-desc">
+        不依赖昂贵的“一人一台机器”，而是用 <strong>1 个 OpenClaw 网关进程 + 动态 Workspace 路由 + 无状态 MCP 网关</strong>，将服务器成本压降 95% 以上，同时守住企业安全底线。
+      </p>
+    </div>
+
+    <div class="arch-wrap">
+      <div class="arch-layer highlight-blue">
+        <div class="arch-layer-head">
+          <div class="arch-layer-title">① 企微统一入口：企业微信智能机器人（API 长连接模式）</div>
+          <span class="arch-badge">wss://openws.work.weixin.qq.com · 1组 BotID + Secret</span>
+        </div>
+        <div style="font-size:13.5px; color:var(--ink-2);">
+          内网服务器主动向外建立 WebSocket 长连接（<strong>免公网 IP / 免域名 / 免复杂加解密</strong>）；支持 <code>aibot_send_msg</code> 主动私聊推卡片、<code>aibot_event_callback</code> 接收按钮点击、<code>aibot_respond_update_msg</code> 原地刷新卡片已办结状态。
+        </div>
+      </div>
+
+      <div class="arch-arrow">⬇ 企微官方插件 WecomTeam/wecom-openclaw-plugin · 提取发送者 UserID + 同会话串行排队锁 ⬇</div>
+
+      <div class="arch-layer">
+        <div class="arch-layer-head">
+          <div class="arch-layer-title">② OpenClaw 单实例中心网关 &amp; 主动巡检引擎（1 台 8核16G 服务器）</div>
+          <span class="arch-badge">bindings + dmScope: per-channel-peer + Cron / Heartbeat</span>
+        </div>
+        <div class="ws-grid">
+          <div class="ws-box">
+            <code>workspace-li_director/</code>
+            李总专属记忆 <code>USER.md</code>、<code>memory/</code>、私有 <code>skills/</code>（TTL 闲置 10 分钟释放内存）
+          </div>
+          <div class="ws-box">
+            <code>workspace-zhang_sales/</code>
+            张三专属记忆 <code>USER.md</code>、<code>memory/</code>、自建销售周报 <code>skills/</code>（完全不互通）
+          </div>
+          <div class="ws-box">
+            <code>主动巡检引擎 (Cron + OA Webhook)</code>
+            定时扫描卡单 / 监听审批停滞 → 按责任人 <code>UserID</code> 主动发起有摘要的私聊催办
+          </div>
+        </div>
+      </div>
+
+      <div class="arch-arrow">⬇ 统一能力出口：禁用普通员工宿主机裸 Shell，所有业务动作走标准 MCP ⬇</div>
+
+      <div class="arch-layer highlight-claw">
+        <div class="arch-layer-head">
+          <div class="arch-layer-title">③ 企业级 MCP 网关（透传本人 SSO 凭证） &amp; 私有 SkillHub</div>
+          <span class="arch-badge">MCP Server × OAuth/SSO 身份映射 × 自动化安全扫描</span>
+        </div>
+        <div style="font-size:13.5px; color:var(--ink-2);">
+          <strong>OA 审批 MCP</strong> ｜ <strong>财务报销 MCP</strong> ｜ <strong>ERP / CRM MCP</strong> ｜ <strong>私有 SkillHub（安检上架后的公司公共技能）</strong> ｜ <strong>按需 Docker 沙箱（仅高阶代码/数据分析类 Skill 启用）</strong>
+        </div>
+      </div>
+    </div>
+
+    <!-- 4 Security Red Lines -->
+    <div class="grid-4">
+      <div class="feature-card">
+        <div class="feature-icon">🔐</div>
+        <h3>1. 会话与并发防乱序</h3>
+        <p>强制开启 <code>per-channel-peer</code>，以企微 <code>UserID</code> 为唯一会话键并加单用户串行队列锁，连续发多条消息也不乱。</p>
+      </div>
+      <div class="feature-card">
+        <div class="feature-icon claw">📁</div>
+        <h3>2. 记忆与文件物理分目录</h3>
+        <p>每个员工拥有独立 <code>workspace-&lt;userid&gt;</code>，长期记忆强制过滤 <code>user_id</code>，闲置上下文按 TTL 落盘释放。</p>
+      </div>
+      <div class="feature-card">
+        <div class="feature-icon red">🛡️</div>
+        <h3>3. 禁宿主机裸 Shell（红线）</h3>
+        <p>单进程模式下对普通员工禁用宿主机 Bash/跨目录文件读写，彻底杜绝员工上传脚本窥探他人目录的风险。</p>
+      </div>
+      <div class="feature-card">
+        <div class="feature-icon emerald">✅</div>
+        <h3>4. 本人凭证 + 高危确认</h3>
+        <p>调用内部系统一律拿当前员工 SSO Token 代办，不借用超管账号；涉及付款、审批、改数必须弹企微确认卡。</p>
+      </div>
+    </div>
+
+    <!-- Comparison Table -->
+    <div class="table-wrap">
+      <table>
+        <thead>
+          <tr>
+            <th>对比维度</th>
+            <th class="col-best">✅ OpenClaw 中心多租户 MVP（本方案）</th>
+            <th>传统 Dify 静态工作流</th>
+            <th>每人部署一套独立容器 / 服务器</th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr>
+            <td><strong>服务器与算力成本</strong></td>
+            <td class="col-best"><strong>极低</strong>：1 台 8核16G 撑起百人使用，成本压降 95%+</td>
+            <td>低：1 台服务器，但偏向静态问答流</td>
+            <td><strong>极高</strong>：50~200 倍常驻内存与运维开销</td>
+          </tr>
+          <tr>
+            <td><strong>主动催办 &amp; 直接办结</strong></td>
+            <td class="col-best"><strong>原生契合</strong>：Heartbeat/Cron + 企微长连接卡片闭环</td>
+            <td>需外挂 n8n / 定时器拼装主动触达</td>
+            <td>支持，但调度与汇总管理复杂</td>
+          </tr>
+          <tr>
+            <td><strong>员工自建与上传 Skill</strong></td>
+            <td class="col-best"><strong>核心优势</strong>：对话即写 <code>SKILL.md</code>，安检后全公司复用</td>
+            <td>仅限 IT 研发在后台画布配置，业务无法自建</td>
+            <td>个人 Skill 难以沉淀成公司共享资产</td>
+          </tr>
+          <tr>
+            <td><strong>上下文与权限隔离</strong></td>
+            <td class="col-best"><strong>四重隔离</strong>（会话/目录/禁裸Shell/本人SSO）</td>
+            <td>支持按 <code>user</code> 参数隔离历史会话</td>
+            <td>物理隔离强，但成本与发版升级极重</td>
+          </tr>
+        </tbody>
+      </table>
+    </div>
+  </div>
+</section>
+
+<!-- Skill Co-Creation Flywheel -->
+<section id="skills">
+  <div class="container">
+    <div class="section-head">
+      <div class="eyebrow claw">🧩 老板最喜欢的亮点 · 组织能力飞轮</div>
+      <h2 class="section-title">不止是买工具，而是让一线员工把经验“养”成公司的永久数字资产</h2>
+      <p class="section-desc">
+        员工无需懂代码，在企微对话中就能让小龙虾总结 SOP 生成标准化 <code>SKILL.md</code>；经过自动化安全扫描与主管审核后上架公司 <strong>私有 SkillHub</strong>，全员一键安装复用，人走资产留。
+      </p>
+    </div>
+
+    <div class="step-flow">
+      <div class="step-card">
+        <span class="step-num">1</span>
+        <h3>对话教 Bot 学本事</h3>
+        <p style="font-size:13.5px; color:var(--ink-2); margin:6px 0 0;">员工直接说：“把我刚才查异常订单并催跟单的步骤存成 Skill”，小龙虾自动生成标准 <code>SKILL.md</code>。</p>
+      </div>
+      <div class="step-card">
+        <span class="step-num">2</span>
+        <h3>个人工作区先验证</h3>
+        <p style="font-size:13.5px; color:var(--ink-2); margin:6px 0 0;">存入 <code>workspace-&lt;userid&gt;/skills/</code>，仅自己可见，先在真实日常工作中跑顺并调优细节。</p>
+      </div>
+      <div class="step-card">
+        <span class="step-num">3</span>
+        <h3>四道安检门自动扫描</h3>
+        <p style="font-size:13.5px; color:var(--ink-2); margin:6px 0 0;">点“投稿到公司广场”自动拦截高危 Shell、越权路径、硬编码密钥，仅放行合规 MCP 工具声明。</p>
+      </div>
+      <div class="step-card">
+        <span class="step-num">4</span>
+        <h3>全员复用 &amp; 贡献榜</h3>
+        <p style="font-size:13.5px; color:var(--ink-2); margin:6px 0 0;">审核上架私有 SkillHub，同事一句话安装使用；后台统计调用次数与提效时长，纳入月度创新激励。</p>
+      </div>
+    </div>
+
+    <div class="grid-2">
+      <div class="code-panel">
+        <div class="code-header">
+          <span>📄 标准员工共建技能示例：sales-weekly-report/SKILL.md</span>
+          <button class="copy-btn" onclick="copyCode('skill-code', this)">复制</button>
+        </div>
+        <pre id="skill-code">---
+name: sales-weekly-report
+author: zhang_sales
+version: v1.0.0
+allowed_mcp:
+  - crm-mcp:query_deals
+  - wecom-mcp:send_markdown
+safety_level: restricted_mcp_only
+---
+
+# 华东区销售周报汇总与卡单催办 Skill
+
+## 执行步骤
+1. 调用 `crm-mcp:query_deals` 拉取当前员工名下本周商机，筛选“停滞超过 3 天”的客户。
+2. 按金额降序整理 3 条核心推进风险与下周拜访建议。
+3. 展示预览卡片，待员工确认后推送给对应区域负责人，并同步写入个人周报草稿。</pre>
+      </div>
+
+      <div class="feature-card" style="display:flex; flex-direction:column; justify-content:space-between;">
+        <div>
+          <h3 style="margin-bottom:12px;">🔒 私有 SkillHub 上架前自动安全扫描清单</h3>
+          <p style="margin-bottom:14px;">严禁直接从公共 ClawHub 盲目拉取技能，所有员工上传与外部引入的 Skill 必须通过以下四条红线检查：</p>
+          <div style="display:flex; flex-direction:column; gap:10px; font-size:13.5px;">
+            <div style="padding:10px 12px; background:var(--emerald-soft); border-radius:8px; color:#065f46;">
+              <strong>✅ 静态危险指令拦截</strong>：自动阻断 <code>rm -rf</code>、<code>curl | bash</code>、读取 <code>/etc</code> 或跨 <code>workspace-*</code> 目录访问。
+            </div>
+            <div style="padding:10px 12px; background:var(--emerald-soft); border-radius:8px; color:#065f46;">
+              <strong>✅ 密钥与敏感信息脱敏扫描</strong>：检测并拦截任何硬编码的 Token、API Key、数据库连接串。
+            </div>
+            <div style="padding:10px 12px; background:var(--emerald-soft); border-radius:8px; color:#065f46;">
+              <strong>✅ 最小权限白名单声明</strong>：Skill 必须显式声明所需 <code>allowed_mcp</code>，未授权接口运行时一律拒绝。
+            </div>
+            <div style="padding:10px 12px; background:var(--amber-soft); border-radius:8px; color:#92400e;">
+              <strong>⚡ 版本锁定与一键下架</strong>：生产环境禁用 <code>latest</code> 浮动标签，发现异常秒级全局回滚。
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- ROI Calculator -->
+<section id="roi" style="background:#ffffff; border-top:1px solid var(--border); border-bottom:1px solid var(--border);">
+  <div class="container">
+    <div class="section-head">
+      <div class="eyebrow emerald">💰 算一笔给老板看的经济账</div>
+      <h2 class="section-title">交互式 ROI &amp; 算力降本测算器</h2>
+      <p class="section-desc">
+        拖动下方滑块匹配贵司实际人数与工作频次，实时对比“每人独立部署服务器”与“中心 OpenClaw 多租户 MVP”的成本及人效回报。
+      </p>
+    </div>
+
+    <div class="roi-wrap">
+      <div class="card" style="padding:24px;">
+        <div class="slider-group">
+          <div class="slider-top">
+            <span>公司使用人数（企微活跃员工）</span>
+            <span class="slider-val" id="val-users">100 人</span>
+          </div>
+          <input type="range" id="range-users" min="20" max="1000" step="10" value="100" oninput="calcROI()" />
+        </div>
+
+        <div class="slider-group">
+          <div class="slider-top">
+            <span>人均每天与 Bot 交互/触发催办次数</span>
+            <span class="slider-val" id="val-calls">15 次/天</span>
+          </div>
+          <input type="range" id="range-calls" min="5" max="40" step="1" value="15" oninput="calcROI()" />
+        </div>
+
+        <div class="slider-group">
+          <div class="slider-top">
+            <span>每次查数/催办/一键办结平均节省时间</span>
+            <span class="slider-val" id="val-mins">10 分钟</span>
+          </div>
+          <input type="range" id="range-mins" min="3" max="30" step="1" value="10" oninput="calcROI()" />
+        </div>
+
+        <p style="font-size:12px; color:var(--ink-3); margin:16px 0 0;">
+          * 测算口径（可按实际调整）：单人独立轻量云主机按 ¥150/人/月估算；中心 OpenClaw MVP 按 1~2 台 8C16G 服务器（约 ¥600~1200/月）+ 高性价比模型 API（约 ¥0.008/次）计算；人力综合成本按 ¥150/小时估算，每月按 22 个工作日计。
+        </p>
+      </div>
+
+      <div class="card" style="padding:24px;">
+        <div class="roi-metrics">
+          <div class="roi-box">
+            <div style="font-size:12.5px; color:var(--ink-3);">传统“一人一台独立服务器”月费</div>
+            <div class="roi-num" style="color:var(--red);" id="out-old-cost">¥15,000/月</div>
+            <div style="font-size:12px; color:var(--ink-2);">不含各机单独维护与升级人力</div>
+          </div>
+
+          <div class="roi-box accent">
+            <div style="font-size:12.5px; color:#065f46;">中心 OpenClaw MVP 月总成本（服务器+API）</div>
+            <div class="roi-num" id="out-new-cost">¥864/月</div>
+            <div style="font-size:12px; color:#065f46;" id="out-save-pct">硬件与基础设施成本节省 94.2%</div>
+          </div>
+
+          <div class="roi-box">
+            <div style="font-size:12.5px; color:var(--ink-3);">全员每月累计释放有效工时</div>
+            <div class="roi-num" style="color:var(--wecom);" id="out-hours">5,500 小时</div>
+            <div style="font-size:12px; color:var(--ink-2);" id="out-fte">约等效释放 31.2 名全职人员工时</div>
+          </div>
+
+          <div class="roi-box accent">
+            <div style="font-size:12.5px; color:#065f46;">预估年度组织效率收益</div>
+            <div class="roi-num" id="out-annual-val">¥990 万元</div>
+            <div style="font-size:12px; color:#065f46;">不含流程防卡单与风控拦截隐性收益</div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- 2-Week MVP Roadmap + Config + Open Source -->
+<section id="roadmap">
+  <div class="container">
+    <div class="section-head">
+      <div class="eyebrow">🗓️ 2 周低风险交付计划 &amp; 开源技术栈</div>
+      <h2 class="section-title">先花 2 周跑通 1 条最痛业务闭环，见效再全员铺开</h2>
+      <p class="section-desc">
+        所有能力基于经过验证的开源生态组装，不重复造轮子，2 周即可邀请老板和核心主管进企微群实测。
+      </p>
+    </div>
+
+    <div class="roadmap-grid">
+      <div class="road-card">
+        <div class="road-day">DAY 1 - DAY 3</div>
+        <h3>企微长连接 &amp; 多人隔离底座</h3>
+        <ul>
+          <li>1 台 8C16G 服务器部署 OpenClaw</li>
+          <li>接入 <code>wecom-openclaw-plugin</code></li>
+          <li>开启 <code>per-channel-peer</code> 与独立 Workspace</li>
+          <li>验证 5 名种子用户互不串上下文</li>
+        </ul>
+      </div>
+      <div class="road-card">
+        <div class="road-day">DAY 4 - DAY 7</div>
+        <h3>接入首个内部系统 MCP</h3>
+        <ul>
+          <li>挑 1 个最高频痛点（如合同审批/报销）</li>
+          <li>封装 2~3 个只读+确认办结 MCP 工具</li>
+          <li>打通员工本人 SSO Token 身份映射</li>
+          <li>禁用普通员工宿主机裸 Shell</li>
+        </ul>
+      </div>
+      <div class="road-card">
+        <div class="road-day">DAY 8 - DAY 10</div>
+        <h3>主动巡检 &amp; 企微卡片闭环</h3>
+        <ul>
+          <li>配置 Cron + 审批超时规则（如超 8h）</li>
+          <li>AI 自动提炼风险摘要推催办卡片</li>
+          <li>实现点击卡片按钮原地更新已办结状态</li>
+          <li>增加免打扰时段与防轰炸冷却锁</li>
+        </ul>
+      </div>
+      <div class="road-card">
+        <div class="road-day">DAY 11 - DAY 14</div>
+        <h3>私有 SkillHub &amp; 老板验收</h3>
+        <ul>
+          <li>上线极简 Skill 投稿与四道自动安检</li>
+          <li>沉淀 3~5 个高频示范业务 Skill</li>
+          <li>输出《提效周报看板》（催办量/耗时对比）</li>
+          <li>面向管理层做 30 秒痛点反差 Demo</li>
+        </ul>
+      </div>
+    </div>
+
+    <!-- Config Snippet -->
+    <div class="code-panel">
+      <div class="code-header">
+        <span>⚙️ 核心配置参考：openclaw.json（企微长连接 + 单实例多用户隔离 + 内存 TTL 回收）</span>
+        <button class="copy-btn" onclick="copyCode('openclaw-json', this)">复制配置</button>
+      </div>
+      <pre id="openclaw-json">{
+  "channels": {
+    "wecom": {
+      "enabled": true,
+      "mode": "long-connection",
+      "botId": "${WECOM_BOT_ID}",
+      "secret": "${WECOM_BOT_SECRET}"
+    }
+  },
+  "session": {
+    "dmScope": "per-channel-peer"   // 核心：强制按企微 UserID 隔离私聊上下文
+  },
+  "agents": {
+    "defaults": {
+      "tools": { "deny": ["bash", "host_fs_write"] }, // 红线：单进程禁用普通员工宿主机裸 Shell
+      "sandbox": { "mode": "docker", "scope": "session" }
+    },
+    "entries": {
+      "li_director": { "workspace": "~/.openclaw/workspace-li_director" },
+      "zhang_sales": { "workspace": "~/.openclaw/workspace-zhang_sales" }
+    }
+  },
+  "bindings": [
+    { "agentId": "li_director", "match": { "channel": "wecom", "peer": { "kind": "direct", "id": "li_director" } } },
+    { "agentId": "zhang_sales", "match": { "channel": "wecom", "peer": { "kind": "direct", "id": "zhang_sales" } } }
+  ],
+  "runtime": {
+    "contextRetentionMinutes": 10,  // 闲置 10 分钟释放内存上下文，仅留存磁盘记忆
+    "memoryFlush": { "enabled": true, "intervalSeconds": 300 }
+  }
+}</pre>
+    </div>
+
+    <!-- Curated Open Source Projects -->
+    <h3 style="margin-top:32px; margin-bottom:6px; font-size:18px;">🔗 可直接选用的真实开源项目清单</h3>
+    <p style="font-size:13.5px; color:var(--ink-3); margin:0;">点击项目名称可直接跳转 GitHub 仓库查看源码与部署文档：</p>
+    <div class="repo-grid">
+      <div class="repo-card">
+        <div>
+          <span class="repo-tag">MVP 首选 · 企微官方插件</span>
+          <div class="repo-name" style="margin-top:8px;"><a href="https://github.com/WecomTeam/wecom-openclaw-plugin" target="_blank" rel="noopener">WecomTeam/wecom-openclaw-plugin</a></div>
+          <p class="repo-desc" style="margin-top:6px;">企业微信团队官方维护的 OpenClaw 长连接插件，支持流式回复、主动触达与企微文档/日程能力。</p>
+        </div>
+      </div>
+      <div class="repo-card">
+        <div>
+          <span class="repo-tag">MVP 首选 · 社区增强路由</span>
+          <div class="repo-name" style="margin-top:8px;"><a href="https://github.com/sunnoy/openclaw-plugin-wecom" target="_blank" rel="noopener">sunnoy/openclaw-plugin-wecom</a></div>
+          <p class="repo-desc" style="margin-top:6px;">提供动态 Agent 路由（按企微用户/群自动隔离工作区）、多账号管理和指令白名单。</p>
+        </div>
+      </div>
+      <div class="repo-card">
+        <div>
+          <span class="repo-tag">MVP 首选 · 一虾多人共享</span>
+          <div class="repo-name" style="margin-top:8px;"><a href="https://github.com/GardenChan/ShareClaw" target="_blank" rel="noopener">GardenChan/ShareClaw</a></div>
+          <p class="repo-desc" style="margin-top:6px;">专为单台云服务器多人共用 OpenClaw 打造，支持 Session 弱隔离与独立 Workspace 强隔离及排队调度。</p>
+        </div>
+      </div>
+      <div class="repo-card">
+        <div>
+          <span class="repo-tag">极致省内存 · Rust 重写</span>
+          <div class="repo-name" style="margin-top:8px;"><a href="https://github.com/zeroclaw-labs/zeroclaw" target="_blank" rel="noopener">zeroclaw-labs/zeroclaw</a></div>
+          <p class="repo-desc" style="margin-top:6px;">Rust 实现的超轻量级 Claw 运行时，内存占用仅需数十 MB，内置更严格的 TOML 沙箱策略。</p>
+        </div>
+      </div>
+      <div class="repo-card">
+        <div>
+          <span class="repo-tag">二期扩容 · 企业控制平面</span>
+          <div class="repo-name" style="margin-top:8px;"><a href="https://github.com/openclaw/openclaw-enterprise" target="_blank" rel="noopener">openclaw/openclaw-enterprise</a></div>
+          <p class="repo-desc" style="margin-top:6px;">OpenClaw 官方 Kubernetes 多租户控制平面，提供 Namespace 级硬隔离、IAM、密钥管理与审计。</p>
+        </div>
+      </div>
+      <div class="repo-card">
+        <div>
+          <span class="repo-tag">高敏沙箱 · NVIDIA 开源</span>
+          <div class="repo-name" style="margin-top:8px;"><a href="https://github.com/NVIDIA/NemoClaw" target="_blank" rel="noopener">NVIDIA/NemoClaw</a></div>
+          <p class="repo-desc" style="margin-top:6px;">英伟达开源的企业安全外壳，将 OpenClaw 的命令与文件操作关进隔离沙箱中运行。</p>
+        </div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<footer>
+  <div class="container">
+    企业微信 × OpenClaw（小龙虾）单实例多租户 MVP 方案展示页 · 纯静态零依赖构建 · 可直接部署于企业内网或公网展示
+  </div>
+</footer>
+
+<script>
+  const USERS = {
+    li_director: {
+      name: "李总",
+      role: "部门负责人",
+      avatarText: "李",
+      avatarClass: "user",
+      identityNote: "身份映射：UserID = li_director ｜ 角色：部门负责人 ｜ 业务令牌：SSO_TOKEN_LI（具备合同审批权）",
+      files: `workspace-li_director/
+├── USER.md        # 偏好：先看风险摘要再看金额
+├── memory/
+│   └── 2026-12.md # 本月关注：华东供应链续签
+└── skills/
+    └── exec-brief/SKILL.md  # 私有高管简报技能`
+    },
+    zhang_sales: {
+      name: "张三",
+      role: "销售经理",
+      avatarText: "张",
+      avatarClass: "sales",
+      identityNote: "身份映射：UserID = zhang_sales ｜ 角色：销售经理 ｜ 业务令牌：SSO_TOKEN_ZHANG（仅限本人报销/CRM）",
+      files: `workspace-zhang_sales/
+├── USER.md        # 偏好：常驻华东区，出差频次高
+├── memory/
+│   └── 2026-12.md # 本周拜访：星云科技、远景物流
+└── skills/
+    └── sales-weekly-report/SKILL.md (待创建)`
+    }
+  };
+
+  let state = {
+    user: "li_director",
+    scenario: 0,
+    doneActions: {}
+  };
+
+  function traceEntry(text, type) {
+    const cls = type ? `trace-item ${type}` : "trace-item";
+    return `<div class="${cls}">${text}</div>`;
+  }
+
+  function renderScenario() {
+    const u = USERS[state.user];
+    document.getElementById("wecom-header-sub").textContent =
+      `● 长连接在线 · 当前隔离会话: wecom:${state.user}`;
+    document.getElementById("insp-ws-path").textContent =
+      `~/.openclaw/workspace-${state.user}/`;
+    document.getElementById("insp-identity-note").textContent = u.identityNote;
+    document.getElementById("insp-files").textContent = u.files;
+
+    const stream = document.getElementById("chat-stream");
+    const footer = document.getElementById("chat-footer");
+    const trace = document.getElementById("insp-trace");
+    const key = `${state.user}_${state.scenario}`;
+    const actionDone = state.doneActions[key];
+
+    if (state.scenario === 0) {
+      if (state.user === "li_director") {
+        let cardHtml = "";
+        if (!actionDone) {
+          cardHtml = `
+            <div class="template-card">
+              <div class="tc-source"><span>⚡ AI 主动催办 · 合同停滞 8 小时</span><span>单号 #HT-20261218</span></div>
+              <div class="tc-title">华东供应链年度框架合同（超 8h 待您批复）</div>
+              <div class="tc-desc">AI 已结合预算系统与法务条款完成预审，为您提炼决策摘要：</div>
+              <div class="tc-kv">
+                <div class="tc-kv-row"><span>申请人 / 金额</span><span>王琳（采购部）· ¥48.5 万</span></div>
+                <div class="tc-kv-row"><span>预算占用核验</span><span style="color:#059669;">✅ 未超标（剩余额度 ¥120 万）</span></div>
+                <div class="tc-kv-row"><span>对方资质核验</span><span style="color:#059669;">✅ 已交履约保证金，无失信记录</span></div>
+              </div>
+              <div class="tc-highlight">⚠️ 核心风险提示：对方账期要求为 T+45（比公司标准 T+30 宽限 15 天），法务已批注可接受。</div>
+              <div class="tc-actions">
+                <button class="tc-btn primary" onclick="handleScenarioAction('approve')">一键通过并办结</button>
+                <button class="tc-btn" onclick="handleScenarioAction('delegate')">转签财务总监</button>
+                <button class="tc-btn danger" onclick="handleScenarioAction('reject')">退回修改</button>
+              </div>
+            </div>`;
+        } else {
+          const labelMap = {
+            approve: "✅ 已审批通过，OA & ERP 状态已同步办结",
+            delegate: "↪️ 已转签至财务总监，并私信附带预审摘要",
+            reject: "↩️ 已退回申请人，并主动通知王琳补正账期条款"
+          };
+          cardHtml = `
+            <div class="template-card done-card">
+              <div class="tc-source"><span>⚡ AI 主动催办 · 卡片已原地刷新</span><span>单号 #HT-20261218</span></div>
+              <div class="tc-title">华东供应链年度框架合同</div>
+              <div style="margin:8px 0;"><span class="tc-status-badge">${labelMap[actionDone]}</span></div>
+              <div class="tc-desc" style="margin:0;">操作人：李总 (li_director) · 审计日志已写入 OA</div>
+            </div>`;
+        }
+
+        stream.innerHTML = `
+          <div class="msg-row bot">
+            <div class="msg-avatar bot">🦞</div>
+            <div>${cardHtml}</div>
+          </div>
+          ${actionDone ? `
+          <div class="msg-row bot">
+            <div class="msg-avatar bot">🦞</div>
+            <div class="msg-bubble">已用您的本人身份凭证完成 <strong>#HT-20261218</strong> 办结，同时向采购部王琳发送了通过通知，本次耗时 2.1 秒。</div>
+          </div>` : ""}`;
+
+        footer.innerHTML = `
+          <span style="font-size:12.5px; color:#64748b;">💡 提示：直接点击上方企微卡片中的按钮，查看免进 OA 后台的一键办结效果</span>
+          <span class="tag" style="font-size:11.5px;">Heartbeat 巡检触发</span>`;
+
+        trace.innerHTML = [
+          traceEntry("[Cron] 扫描 OA 待办：#HT-20261218 停滞 > 8h，责任人 li_director"),
+          traceEntry("[MCP] 调用 budget-mcp & legal-mcp 生成 3 行决策摘要", "mcp"),
+          traceEntry("[WeCom WS] aibot_send_msg -> chatid=li_director (template_card)"),
+          ...(actionDone ? [
+            traceEntry(`[WeCom WS] 收到按钮回调 aibot_event_callback: action=${actionDone}`),
+            traceEntry("[MCP] 透传 SSO_TOKEN_LI -> oa-mcp:complete_approval()", "mcp"),
+            traceEntry("[WeCom WS] aibot_respond_update_msg 原地更新卡片为已办结", "ok")
+          ] : [])
+        ].join("");
+      } else {
+        stream.innerHTML = `
+          <div class="msg-row bot">
+            <div class="msg-avatar bot">🦞</div>
+            <div class="msg-bubble">
+              👋 张三你好！当前是你的<strong>独立工作区</strong>（完全看不到李总的高管合同催办消息）。<br/><br/>
+              我刚帮你巡检了你的 CRM 商机：<strong>星云科技（¥32万）</strong> 报价单已停留在法务初审 6 小时，需要我带摘要催一下法务陈工吗？
+            </div>
+          </div>
+          ${actionDone ? `
+          <div class="msg-row user">
+            <div class="msg-avatar sales">张</div>
+            <div class="msg-bubble">帮我礼貌催一下陈工，附带客户本周五前要盖章的紧迫性说明</div>
+          </div>
+          <div class="msg-row bot">
+            <div class="msg-avatar bot">🦞</div>
+            <div class="msg-bubble">✅ 已通过企微私聊向法务陈工推送卡片：附带了报价单核心差异点与周五签约节点提醒，对方回复后我第一时间通知你。</div>
+          </div>` : ""}`;
+
+        footer.innerHTML = actionDone
+          ? `<span style="font-size:12.5px; color:#059669;">✅ 隔离验证成功：张三工作区仅触发张三名下 CRM 催办</span>`
+          : `<button class="btn btn-claw btn-sm" onclick="handleScenarioAction('remind_legal')">发送快捷指令：帮我催一下法务陈工</button>`;
+
+        trace.innerHTML = [
+          traceEntry("[Route] 命中绑定 bindings -> agentId=zhang_sales (与 li_director 零交集)"),
+          traceEntry("[MCP] 透传 SSO_TOKEN_ZHANG -> crm-mcp:list_stalled_deals()", "mcp"),
+          ...(actionDone ? [
+            traceEntry("[WeCom WS] aibot_send_msg -> chatid=chen_legal (带上下文催办)", "ok")
+          ] : [])
+        ].join("");
+      }
+    } else if (state.scenario === 1) {
+      stream.innerHTML = `
+        <div class="msg-row user">
+          <div class="msg-avatar ${u.avatarClass}">${u.avatarText}</div>
+          <div class="msg-bubble">帮我报销昨晚招待华东客户星云科技的餐费 860 元，发票刚传给你，走华东市场拓展预算。</div>
+        </div>
+        <div class="msg-row bot">
+          <div class="msg-avatar bot">🦞</div>
+          <div>
+            <div class="template-card ${actionDone ? 'done-card' : ''}">
+              <div class="tc-source"><span>🧾 聊天直办报销 · 高危动作二次确认</span><span>HITL 确认</span></div>
+              <div class="tc-title">${actionDone ? '差旅招待报销单已正式提交' : '已核验发票与制度，请确认提交报销单'}</div>
+              <div class="tc-kv">
+                <div class="tc-kv-row"><span>报销人（本人权限）</span><span>${u.name} (${state.user})</span></div>
+                <div class="tc-kv-row"><span>费用明细 / 金额</span><span>业务招待费 · ¥860.00（专票验真通过）</span></div>
+                <div class="tc-kv-row"><span>制度合规检查</span><span style="color:#059669;">✅ 符合 4 人招待上限（¥1,000）</span></div>
+                <div class="tc-kv-row"><span>成本中心</span><span>华东市场拓展预算</span></div>
+              </div>
+              ${actionDone
+                ? `<span class="tc-status-badge">✅ 报销单 #BX-9042 已提交，财务预计今日内打款</span>`
+                : `<div class="tc-actions"><button class="tc-btn primary" onclick="handleScenarioAction('submit_expense')">确认提交并办结</button></div>`}
+            </div>
+          </div>
+        </div>`;
+
+      footer.innerHTML = `<span style="font-size:12.5px; color:#64748b;">🔐 安全策略：写操作（提交报销/付款）必须由本人在企微点击确认才真正执行</span>`;
+
+      trace.innerHTML = [
+        traceEntry(`[Session] 锁住串行队列 wecom:${state.user}`),
+        traceEntry("[RAG] 检索《2026 差旅与招待费用制度》：人均 ≤ 250 元", "mcp"),
+        traceEntry("[MCP] 调用 invoice-mcp:verify() 发票真伪核验通过", "mcp"),
+        ...(actionDone ? [
+          traceEntry(`[MCP] 换取 ${state.user} 本人 SSO Token 调用 expense-mcp:create_claim()`, "mcp"),
+          traceEntry("[Audit] 记录审计日志：操作人=" + state.user + "，单号=#BX-9042", "ok")
+        ] : [
+          traceEntry("[HITL] 挂起等待员工点击企微确认按钮（不占大模型算力）")
+        ])
+      ].join("");
+    } else if (state.scenario === 2) {
+      const step = actionDone || "init";
+      let filesUpdated = u.files;
+      if (step !== "init") {
+        filesUpdated = `workspace-${state.user}/
+├── USER.md
+├── memory/
+│   └── 2026-12.md
+└── skills/
+    └── sales-weekly-report/
+        └── SKILL.md  ${step === 'published' ? '🌟 [已上架公司广场 v1.0.0]' : '✅ [已生成并本地生效]'}`;
+        document.getElementById("insp-files").textContent = filesUpdated;
+      }
+
+      stream.innerHTML = `
+        <div class="msg-row user">
+          <div class="msg-avatar ${u.avatarClass}">${u.avatarText}</div>
+          <div class="msg-bubble">把我刚才让你汇总“本周停滞超过3天商机 + 推送风险简报”的步骤，整理成一个以后每周五都能用的 Skill！</div>
+        </div>
+        <div class="msg-row bot">
+          <div class="msg-avatar bot">🦞</div>
+          <div>
+            <div class="template-card claw-card ${step === 'published' ? 'done-card' : ''}">
+              <div class="tc-source"><span>🧩 个人 Skill 生成完毕</span><span>仅调用授权 MCP</span></div>
+              <div class="tc-title">sales-weekly-report / SKILL.md</div>
+              <div class="tc-desc">已保存到你的私有目录 <code>workspace-${state.user}/skills/</code>，你现在每周五说“跑周报”即可直接复用。</div>
+              <div class="tc-kv">
+                <div class="tc-kv-row"><span>依赖 MCP 白名单</span><span>crm-mcp:query_deals, wecom-mcp</span></div>
+                <div class="tc-kv-row"><span>宿主机 Shell 权限</span><span style="color:#059669;">已禁用（安全合规）</span></div>
+                ${step === 'published' ? `<div class="tc-kv-row"><span>自动化安检结果</span><span style="color:#059669;">✅ 4项全过 · 已入库私有 SkillHub</span></div>` : ''}
+              </div>
+              ${step === 'published'
+                ? `<span class="tc-status-badge">🎉 已提交至公司 SkillHub 审核队列，其他同事即将一键安装</span>`
+                : `<div class="tc-actions"><button class="tc-btn claw" onclick="handleScenarioAction('published')">一键投稿到公司 Skill 广场</button></div>`}
+            </div>
+          </div>
+        </div>`;
+
+      footer.innerHTML = `<span style="font-size:12.5px; color:#64748b;">🌟 员工不用写一行代码，就能把个人优秀工作法变成全公司可复用的数字资产</span>`;
+
+      trace.innerHTML = [
+        traceEntry(`[Skill] 生成标准化 SKILL.md 写入 workspace-${state.user}/skills/`),
+        traceEntry("[Guard] 校验 allowed_mcp 仅包含已授权业务接口", "mcp"),
+        ...(step === "published" ? [
+          traceEntry("[Scanner] 检查 1：无 rm/curl/跨目录读取等高危 Shell ✅", "ok"),
+          traceEntry("[Scanner] 检查 2：无硬编码密码与 Token 泄露 ✅", "ok"),
+          traceEntry("[SkillHub] 推送 v1.0.0 至企业私有仓库，等待管理员一键上架", "ok")
+        ] : [])
+      ].join("");
+    }
+  }
+
+  function switchUser(uid) {
+    state.user = uid;
+    document.getElementById("btn-user-li").classList.toggle("active", uid === "li_director");
+    document.getElementById("btn-user-zhang").classList.toggle("active", uid === "zhang_sales");
+    renderScenario();
+  }
+
+  function selectScenario(idx) {
+    state.scenario = idx;
+    for (let i = 0; i < 3; i++) {
+      document.getElementById(`tab-${i}`).classList.toggle("active", i === idx);
+    }
+    renderScenario();
+  }
+
+  function handleScenarioAction(val) {
+    const key = `${state.user}_${state.scenario}`;
+    state.doneActions[key] = val;
+    renderScenario();
+  }
+
+  function resetCurrentScenario() {
+    const key = `${state.user}_${state.scenario}`;
+    delete state.doneActions[key];
+    renderScenario();
+  }
+
+  function calcROI() {
+    const users = Number(document.getElementById("range-users").value);
+    const calls = Number(document.getElementById("range-calls").value);
+    const mins = Number(document.getElementById("range-mins").value);
+
+    document.getElementById("val-users").textContent = `${users} 人`;
+    document.getElementById("val-calls").textContent = `${calls} 次/天`;
+    document.getElementById("val-mins").textContent = `${mins} 分钟`;
+
+    const oldCost = users * 150;
+    const serverBase = users <= 300 ? 600 : 1200;
+    const apiCost = Math.round(users * calls * 22 * 0.008);
+    const newCost = serverBase + apiCost;
+    const savePct = Math.max(0, ((oldCost - newCost) / oldCost) * 100).toFixed(1);
+
+    const monthlyHours = Math.round((users * calls * mins * 22) / 60);
+    const fte = (monthlyHours / 176).toFixed(1);
+    const annualWan = Math.round((monthlyHours * 150 * 12) / 10000);
+
+    document.getElementById("out-old-cost").textContent = `¥${oldCost.toLocaleString()}/月`;
+    document.getElementById("out-new-cost").textContent = `¥${newCost.toLocaleString()}/月`;
+    document.getElementById("out-save-pct").textContent = `硬件与算力成本节省 ${savePct}%（含模型 API）`;
+    document.getElementById("out-hours").textContent = `${monthlyHours.toLocaleString()} 小时`;
+    document.getElementById("out-fte").textContent = `约等效释放 ${fte} 名全职人员工时`;
+    document.getElementById("out-annual-val").textContent = `¥${annualWan.toLocaleString()} 万元`;
+  }
+
+  function copyCode(id, btn) {
+    const text = document.getElementById(id).textContent;
+    if (navigator.clipboard && navigator.clipboard.writeText) {
+      navigator.clipboard.writeText(text).then(() => {
+        const orig = btn.textContent;
+        btn.textContent = "已复制 ✓";
+        setTimeout(() => { btn.textContent = orig; }, 1600);
+      });
+    }
+  }
+
+  // Initialize
+  renderScenario();
+  calcROI();
+</script>
+</body>
+</html>
